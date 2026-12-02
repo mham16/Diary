@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Class Diary</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1d2433;--muted:#667085;--line:#e3e6eb;--accent:#2e6bd6;--accent-t:#fff;--ok:#1f8a4c;--warn:#b45f06;--bad:#c62828;--chip:#eaf0fb;--field:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--text:#e8ebf1;--muted:#98a2b3;--line:#2a313d;--accent:#6c9cf0;--accent-t:#0e1624;--ok:#4cc380;--warn:#f0b24a;--bad:#ff8a8a;--chip:#222c3f;--field:#12161d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:14px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:21px;margin:0}
+h2{font-size:15px;margin:0 0 8px}
+h3{font-size:13px;margin:12px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mt{margin-top:10px}
+.sp{flex:1}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px}
+textarea{width:100%;resize:vertical}
+input[type=search]{min-width:180px}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-t);font-weight:600}
+.btn.bad{color:var(--bad)}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
+.tab{white-space:nowrap;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.tab.on,.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-t);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px}
+.cnt{display:inline-block;min-width:20px;text-align:center;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;padding:0 6px;margin-left:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.grid label{display:block;font-size:13px;color:var(--muted)}
+.grid input,.grid select{width:100%}
+.full{grid-column:1/-1}
+.item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item input[type=checkbox]{width:20px;height:20px;min-height:0;margin-top:3px;flex:none}
+.item .body{flex:1;white-space:pre-wrap;word-break:break-word}
+.k{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-right:4px}
+.b{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap;border:1px solid currentColor}
+.b.bad{color:var(--bad)}.b.warn{color:var(--warn)}.b.ok{color:var(--ok)}.b.mute{color:var(--muted)}
+.tag{background:var(--chip);border-radius:6px;padding:1px 8px;font-size:12px}
+.eh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.done .body{text-decoration:line-through;opacity:.6}
+.dayh{font-size:13px;font-weight:700;color:var(--muted);margin:14px 2px 6px}
+footer{margin:18px 2px 30px}
+.warnbox{border-color:var(--bad);color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>📒 Class Diary</h1><div class="sub" id="today"></div></div>
+    <div class="row">
+      <input id="q" type="search" placeholder="Search topic, task, paper…" aria-label="Search entries">
+      <button class="btn" data-act="export" title="Download a backup file">⬇ Backup</button>
+      <button class="btn" data-act="import" title="Load a backup file">⬆ Restore</button>
+      <input type="file" id="file" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <div id="storewarn"></div>
+  <section class="card" id="pending"></section>
+
+  <nav class="tabs" id="tabs"></nav>
+  <section class="card" id="groupbar"></section>
+  <section class="card" id="formcard"></section>
+  <section id="entries"></section>
+  <footer class="sub" id="foot"></footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+var KEY='classDiary.v1', BK='classDiary.lastBackup', CLASSES=['9','10','11','12'];
+var $=function(s){return document.querySelector(s)};
+var pad=function(n){return String(n).padStart(2,'0')};
+var ymd=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+var todayStr=function(){return ymd(new Date())};
+function parts(s){var p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
+function addDays(s,n){var d=parts(s);d.setDate(d.getDate()+n);return ymd(d)}
+function diff(s){var t=new Date();var b=new Date(t.getFullYear(),t.getMonth(),t.getDate());return Math.round((parts(s)-b)/864e5)}
+function fmt(s){return s?parts(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}):''}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4)}
+
+var storageOK=true;
+function load(){
+  try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.groups)&&Array.isArray(d.entries))return d}catch(e){}
+  return {groups:[],entries:[]};
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(db));storageOK=true}
+  catch(e){storageOK=false;renderWarn()}
+}
+var db=load();
+var ui={cls:'all',grp:'all',q:'',edit:null};
+
+function gById(id){return db.groups.find(function(g){return g.id===id})}
+function gLabel(g){return g?('Class '+g.cls+' · '+g.name):'(deleted group)'}
+function gSort(a,b){return (CLASSES.indexOf(a.cls)-CLASSES.indexOf(b.cls))||a.name.localeCompare(b.name)}
+function pendOf(e){return (e.paper&&!e.paperDone?1:0)+(e.task&&!e.taskDone?1:0)}
+function pendFor(fn){return db.entries.reduce(function(n,e){var g=gById(e.groupId);return g&&fn(g)?n+pendOf(e):n},0)}
+
+function dueBadge(due){
+  if(!due)return '';
+  var d=diff(due);
+  if(d<0)return '<span class="b bad">Overdue '+(-d)+'d</span>';
+  if(d===0)return '<span class="b warn">Due today</span>';
+  if(d===1)return '<span class="b warn">Due tomorrow</span>';
+  return '<span class="b mute">Due '+esc(fmt(due))+'</span>';
+}
+function agoBadge(date){
+  var d=-diff(date);
+  return '<span class="b mute">'+(d<=0?'Given today':d===1?'Given yesterday':'Given '+d+' days ago')+'</span>';
+}
+
+/* ---------- renderers ---------- */
+function renderWarn(){
+  $('#storewarn').innerHTML=storageOK?'':'<div class="card warnbox"><b>Could not save in this browser</b> (private mode or storage full). Use ⬇ Backup now so you do not lose today\'s notes.</div>';
+}
+function renderPending(){
+  var papers=db.entries.filter(function(e){return e.paper&&!e.paperDone&&gById(e.groupId)}).sort(function(a,b){return (a.due||'9999').localeCompare(b.due||'9999')});
+  var tasks=db.entries.filter(function(e){return e.task&&!e.taskDone&&gById(e.groupId)}).sort(function(a,b){return b.date.localeCompare(a.date)});
+  function list(arr,act,field,badge){
+    if(!arr.length)return '<div class="sub">Nothing pending 🎉</div>';
+    return arr.map(function(e){
+      return '<label class="item"><input type="checkbox" data-act="'+act+'" data-id="'+e.id+'"><div class="body"><b>'+esc(gLabel(gById(e.groupId)))+'</b><br>'+esc(e[field])+'</div>'+badge(e)+'</label>';
+    }).join('');
+  }
+  $('#pending').innerHTML='<h2>⚡ Needs attention</h2>'+
+    '<h3>Papers to prepare ('+papers.length+')</h3>'+list(papers,'tpaper','paper',function(e){return dueBadge(e.due)})+
+    '<h3>Tasks given – follow up ('+tasks.length+')</h3>'+list(tasks,'ttask','task',function(e){return agoBadge(e.date)});
+}
+function renderTabs(){
+  var all=[['all','All classes']].concat(CLASSES.map(function(c){return [c,'Class '+c]}));
+  $('#tabs').innerHTML=all.map(function(t){
+    var n=t[0]==='all'?pendFor(function(){return true}):pendFor(function(g){return g.cls===t[0]});
+    return '<button class="tab '+(ui.cls===t[0]?'on':'')+'" data-act="tab" data-id="'+t[0]+'">'+t[1]+(n?' <span class="cnt">'+n+'</span>':'')+'</button>';
+  }).join('');
+}
+function renderGroupBar(){
+  var keep=$('#gname')?$('#gname').value:'';
+  var gs=db.groups.filter(function(g){return ui.cls==='all'||g.cls===ui.cls}).sort(gSort);
+  var h='<div class="chips"><button class="chip '+(ui.grp==='all'?'on':'')+'" data-act="grp" data-id="all">All groups</button>';
+  gs.forEach(function(g){
+    var n=pendFor(function(x){return x.id===g.id});
+    h+='<button class="chip '+(ui.grp===g.id?'on':'')+'" data-act="grp" data-id="'+g.id+'">'+(ui.cls==='all'?esc('C'+g.cls+' · '):'')+esc(g.name)+(n?' <span class="cnt">'+n+'</span>':'')+'</button>';
+  });
+  h+='</div>';
+  var cur=gById(ui.grp);
+  if(cur)h+='<div class="row mt"><span class="sub">Selected: <b>'+esc(gLabel(cur))+'</b></span><span class="sp"></span><button class="btn sm" data-act="rename" data-id="'+cur.id+'">Rename</button><button class="btn sm bad" data-act="delgrp" data-id="'+cur.id+'">Delete group</button></div>';
+  h+='<form class="row mt" id="gform"><select id="gcls" aria-label="Class">'+CLASSES.map(function(c){return '<option value="'+c+'"'+(ui.cls===c?' selected':'')+'>Class '+c+'</option>'}).join('')+'</select>'+
+     '<input id="gname" class="sp" placeholder="New group name (e.g. Group A – FSc, or City College)" required style="min-width:200px"><button class="btn pri">+ Add group</button></form>';
+  $('#groupbar').innerHTML=h;
+  $('#gname').value=keep;
+}
+function renderForm(){
+  var gs=db.groups.slice().sort(gSort);
+  if(!gs.length){$('#formcard').innerHTML='<b>Step 1:</b> add your first group above (choose the class and type a name such as “Group A – FSc” or “City College”). Then you can log each day\'s lecture here.';return}
+  var e=ui.edit?db.entries.find(function(x){return x.id===ui.edit}):null;
+  var pick=e?e.groupId:(gById(ui.grp)?ui.grp:(gs.find(function(g){return ui.cls==='all'||g.cls===ui.cls})||gs[0]).id);
+  var date=e?e.date:todayStr(), due=e?(e.due||''):addDays(todayStr(),1);
+  var opts=gs.map(function(g){return '<option value="'+g.id+'"'+(g.id===pick?' selected':'')+'>'+esc(gLabel(g))+'</option>'}).join('');
+  $('#formcard').innerHTML='<h2>'+(e?'✏️ Edit entry':'➕ Add today\'s activity')+'</h2><form id="eform" class="grid">'+
+    '<div><label for="fg">Group</label><select id="fg">'+opts+'</select></div>'+
+    '<div><label for="fd">Lecture date</label><input type="date" id="fd" value="'+esc(date)+'" required></div>'+
+    '<div class="full"><label for="ft">Topic taught</label><input id="ft" value="'+esc(e?e.topic:'')+'" placeholder="e.g. Ch 11 – Standard deviation"></div>'+
+    '<div class="full"><label for="fk">Task / homework given to this group</label><textarea id="fk" rows="2" placeholder="e.g. Solve Ex 11.2 Q1–5">'+esc(e?e.task:'')+'</textarea></div>'+
+    '<div><label for="fp">Paper / test I must prepare</label><input id="fp" value="'+esc(e?e.paper:'')+'" placeholder="Leave empty if none"></div>'+
+    '<div><label for="fdue">Paper needed by</label><input type="date" id="fdue" value="'+esc(due)+'"></div>'+
+    '<div class="full"><label for="fn">Notes (optional)</label><textarea id="fn" rows="2" placeholder="Absent students, reminders…">'+esc(e?e.notes:'')+'</textarea></div>'+
+    '<div class="full row"><button class="btn pri">'+(e?'Update entry':'Save entry')+'</button>'+(e?'<button type="button" class="btn" data-act="canceledit">Cancel</button>':'')+'</div></form>';
+}
+function visible(){
+  var q=ui.q.trim().toLowerCase();
+  return db.entries.filter(function(e){
+    var g=gById(e.groupId);if(!g)return false;
+    if(ui.cls!=='all'&&g.cls!==ui.cls)return false;
+    if(ui.grp!=='all'&&e.groupId!==ui.grp)return false;
+    if(q&&[gLabel(g),e.topic,e.task,e.paper,e.notes].join(' ').toLowerCase().indexOf(q)<0)return false;
+    return true;
+  }).sort(function(a,b){return b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)});
+}
+function renderEntries(){
+  var list=visible(),h='',last='';
+  if(!list.length){
+    $('#entries').innerHTML='<div class="card sub">'+(db.entries.length?'No entries match this filter.':'No entries yet. Save your first one above.')+'</div>';return;
+  }
+  list.forEach(function(e){
+    if(e.date!==last){h+='<div class="dayh">'+esc(fmt(e.date))+(e.date===todayStr()?' · Today':'')+'</div>';last=e.date}
+    h+='<article class="card"><div class="eh"><span class="tag">'+esc(gLabel(gById(e.groupId)))+'</span><span class="sp"></span>'+
+       '<button class="btn sm" data-act="edit" data-id="'+e.id+'">Edit</button><button class="btn sm bad" data-act="del" data-id="'+e.id+'">Delete</button></div>';
+    if(e.topic)h+='<div class="item"><div class="body"><span class="k">Taught</span>'+esc(e.topic)+'</div></div>';
+    if(e.task)h+='<label class="item '+(e.taskDone?'done':'')+'"><input type="checkbox" data-act="ttask" data-id="'+e.id+'"'+(e.taskDone?' checked':'')+'><div class="body"><span class="k">Task given</span>'+esc(e.task)+'</div></label>';
+    if(e.paper)h+='<label class="item '+(e.paperDone?'done':'')+'"><input type="checkbox" data-act="tpaper" data-id="'+e.id+'"'+(e.paperDone?' checked':'')+'><div class="body"><span class="k">Paper to prepare</span>'+esc(e.paper)+'</div>'+(e.paperDone?'<span class="b ok">Ready</span>':dueBadge(e.due))+'</label>';
+    if(e.notes)h+='<div class="item"><div class="body sub">📝 '+esc(e.notes)+'</div></div>';
+    h+='</article>';
+  });
+  $('#entries').innerHTML=h;
+}
+function renderFoot(){
+  var last='';try{last=localStorage.getItem(BK)||''}catch(e){}
+  $('#foot').innerHTML='Your data is saved <b>in this browser only</b>. Press ⬇ Backup regularly (last backup: '+(last?esc(fmt(last)):'never')+'). Use ⬆ Restore to load the same data on another phone or computer.';
+}
+function renderLive(){renderPending();renderTabs();renderGroupBar();renderEntries()}
+function renderAll(){renderWarn();renderLive();renderForm();renderFoot()}
+
+/* ---------- actions ---------- */
+function toggle(id,field){
+  var e=db.entries.find(function(x){return x.id===id});if(!e)return;
+  e[field]=!e[field];save();renderLive();
+}
+function exportData(){
+  var blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='class-diary-backup-'+todayStr()+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1500);
+  try{localStorage.setItem(BK,todayStr())}catch(e){}
+  renderFoot();
+}
+function importData(file){
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var d=JSON.parse(r.result);
+      if(!d||!Array.isArray(d.groups)||!Array.isArray(d.entries))throw new Error('bad file');
+      if(!confirm('Replace everything in this browser with the backup ('+d.groups.length+' groups, '+d.entries.length+' entries)?'))return;
+      db={groups:d.groups,entries:d.entries};save();ui={cls:'all',grp:'all',q:'',edit:null};$('#q').value='';renderAll();
+    }catch(e){alert('That file is not a valid Class Diary backup.')}
+  };
+  r.readAsText(file);
+}
+
+document.addEventListener('click',function(ev){
+  var el=ev.target.closest('[data-act]');if(!el||el.type==='checkbox')return;
+  var act=el.dataset.act,id=el.dataset.id;
+  if(act==='export')exportData();
+  else if(act==='import')$('#file').click();
+  else if(act==='tab'){ui.cls=id;ui.grp='all';ui.edit=null;renderLive();renderForm()}
+  else if(act==='grp'){ui.grp=id;ui.edit=null;renderLive();renderForm()}
+  else if(act==='rename'){
+    var g=gById(id),n=prompt('New name for this group:',g.name);
+    if(n&&n.trim()){g.name=n.trim();save();renderAll()}
+  }
+  else if(act==='delgrp'){
+    var g2=gById(id),c=db.entries.filter(function(e){return e.groupId===id}).length;
+    if(confirm('Delete “'+gLabel(g2)+'” and its '+c+' entries? This cannot be undone.')){
+      db.groups=db.groups.filter(function(x){return x.id!==id});
+      db.entries=db.entries.filter(function(e){return e.groupId!==id});
+      ui.grp='all';ui.edit=null;save();renderAll();
+    }
+  }
+  else if(act==='edit'){ui.edit=id;renderForm();$('#formcard').scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(act==='canceledit'){ui.edit=null;renderForm()}
+  else if(act==='del'){
+    if(confirm('Delete this entry?')){db.entries=db.entries.filter(function(e){return e.id!==id});if(ui.edit===id)ui.edit=null;save();renderAll()}
+  }
+});
+document.addEventListener('change',function(ev){
+  var el=ev.target;
+  if(el.type==='checkbox'&&el.dataset.act==='ttask')toggle(el.dataset.id,'taskDone');
+  else if(el.type==='checkbox'&&el.dataset.act==='tpaper')toggle(el.dataset.id,'paperDone');
+  else if(el.id==='file'&&el.files[0]){importData(el.files[0]);el.value=''}
+});
+document.addEventListener('submit',function(ev){
+  ev.preventDefault();
+  if(ev.target.id==='gform'){
+    var name=$('#gname').value.trim();if(!name)return;
+    var cls=$('#gcls').value;
+    if(db.groups.some(function(g){return g.cls===cls&&g.name.toLowerCase()===name.toLowerCase()})){alert('That group already exists in Class '+cls+'.');return}
+    var g={id:uid(),cls:cls,name:name};db.groups.push(g);save();
+    ui.cls=cls;ui.grp=g.id;$('#gname').value='';renderAll();
+  }else if(ev.target.id==='eform'){
+    var topic=$('#ft').value.trim(),task=$('#fk').value.trim(),paper=$('#fp').value.trim(),notes=$('#fn').value.trim();
+    if(!topic&&!task&&!paper&&!notes){alert('Write at least a topic, task, paper or note.');return}
+    var data={groupId:$('#fg').value,date:$('#fd').value||todayStr(),topic:topic,task:task,paper:paper,due:paper?$('#fdue').value:'',notes:notes};
+    if(ui.edit){
+      var e=db.entries.find(function(x){return x.id===ui.edit});
+      if(e){Object.keys(data).forEach(function(k){e[k]=data[k]});if(!task)e.taskDone=false;if(!paper)e.paperDone=false}
+      ui.edit=null;
+    }else{
+      data.id=uid();data.ts=Date.now();data.taskDone=false;data.paperDone=false;db.entries.push(data);
+    }
+    var g2=gById(data.groupId);if(g2){ui.cls=g2.cls;ui.grp=g2.id}
+    save();renderAll();
+  }
+});
+$('#q').addEventListener('input',function(e){ui.q=e.target.value;renderEntries()});
+
+$('#today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+renderAll();
+})();
+</script>
+</body>
+</html>
